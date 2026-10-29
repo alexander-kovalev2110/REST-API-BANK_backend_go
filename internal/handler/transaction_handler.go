@@ -21,7 +21,7 @@ func NewTransactionHandler(transactionUC *usecase.TransactionUseCase) *Transacti
 }
 
 type AmountTransactionRequest struct {
-	Amount float64 `json:"amount"`
+	Amount *float64 `json:"amount"`
 }
 
 func (h *TransactionHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -33,16 +33,21 @@ func (h *TransactionHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	var req AmountTransactionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		middleware.WriteValidationError(w, map[string]string{"amount": "invalid numeric amount"})
+		middleware.WriteValidationError(w, "Amount must be a numeric.")
 		return
 	}
 
-	if req.Amount <= 0 {
-		middleware.WriteValidationError(w, map[string]string{"amount": "Amount must be greater than 0"})
+	if req.Amount == nil {
+		middleware.WriteValidationError(w, "Amount is required.")
 		return
 	}
 
-	res, err := h.transactionUC.Create(r.Context(), customerID, req.Amount)
+	if *req.Amount <= 0 {
+		middleware.WriteValidationError(w, "Amount must be greater than zero.")
+		return
+	}
+
+	res, err := h.transactionUC.Create(r.Context(), customerID, *req.Amount)
 	if err != nil {
 		middleware.WriteError(w, err)
 		return
@@ -108,7 +113,7 @@ func (h *TransactionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	transactionIDParam := chi.URLParam(r, "transactionId")
 	transactionID, err := strconv.ParseInt(transactionIDParam, 10, 64)
 	if err != nil {
-		middleware.WriteValidationError(w, map[string]string{"transactionId": "invalid transaction ID"})
+		middleware.WriteValidationError(w, "Invalid transaction ID.")
 		return
 	}
 
@@ -131,22 +136,27 @@ func (h *TransactionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	transactionIDParam := chi.URLParam(r, "transactionId")
 	transactionID, err := strconv.ParseInt(transactionIDParam, 10, 64)
 	if err != nil {
-		middleware.WriteValidationError(w, map[string]string{"transactionId": "invalid transaction ID"})
+		middleware.WriteValidationError(w, "Invalid transaction ID.")
 		return
 	}
 
 	var req AmountTransactionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		middleware.WriteValidationError(w, map[string]string{"amount": "invalid numeric amount"})
+		middleware.WriteValidationError(w, "Amount must be a numeric.")
 		return
 	}
 
-	if req.Amount <= 0 {
-		middleware.WriteValidationError(w, map[string]string{"amount": "Amount must be greater than 0"})
+	if req.Amount == nil {
+		middleware.WriteValidationError(w, "Amount is required.")
 		return
 	}
 
-	res, err := h.transactionUC.Update(r.Context(), customerID, transactionID, req.Amount)
+	if *req.Amount <= 0 {
+		middleware.WriteValidationError(w, "Amount must be greater than zero.")
+		return
+	}
+
+	res, err := h.transactionUC.Update(r.Context(), customerID, transactionID, *req.Amount)
 	if err != nil {
 		middleware.WriteError(w, err)
 		return
@@ -165,7 +175,7 @@ func (h *TransactionHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	transactionIDParam := chi.URLParam(r, "transactionId")
 	transactionID, err := strconv.ParseInt(transactionIDParam, 10, 64)
 	if err != nil {
-		middleware.WriteValidationError(w, map[string]string{"transactionId": "invalid transaction ID"})
+		middleware.WriteValidationError(w, "Invalid transaction ID.")
 		return
 	}
 

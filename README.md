@@ -95,7 +95,7 @@ FE → Router (Chi) → JWTMiddleware → Handler → UseCase → Repository Por
 ## Exception Handling & Validation
 
 1. **Request Payload Validation:**
-   Input fields are checked for blank or non-positive values in handlers. Any violations trigger `middleware.WriteValidationError()` returning a structured `400 Bad Request` JSON response.
+   Input fields are checked in handlers against validation rules identical to the PHP Symfony backend (e.g., `Name is required.`, `Name must be at least 3 characters long.`, `Amount must be greater than zero.`). Any violations trigger `middleware.WriteValidationError()` returning a flat `{"error": "<message>"}` JSON response with status `400 Bad Request`.
 2. **Domain Error Mapping:**
    Domain errors returned by UseCases are intercepted by [`middleware.WriteError()`](file:///d:/KA/tests/github/REST-API-BANK_backend_go/internal/middleware/error_handler.go#L26-L41) and mapped to standard HTTP statuses (`401 Unauthorized`, `404 Not Found`, `409 Conflict`, `500 Internal Server Error`).
 

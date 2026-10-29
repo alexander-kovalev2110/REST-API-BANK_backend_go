@@ -30,23 +30,31 @@ type LoginRequest struct {
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		middleware.WriteValidationError(w, map[string]string{"body": "invalid JSON payload"})
+		middleware.WriteValidationError(w, "Invalid JSON payload.")
 		return
 	}
 
-	errors := make(map[string]string)
-	if strings.TrimSpace(req.Name) == "" {
-		errors["name"] = "This value should not be blank."
+	trimmedName := strings.TrimSpace(req.Name)
+	if trimmedName == "" {
+		middleware.WriteValidationError(w, "Name is required.")
+		return
 	}
-	if strings.TrimSpace(req.Password) == "" {
-		errors["password"] = "This value should not be blank."
-	}
-	if len(errors) > 0 {
-		middleware.WriteValidationError(w, errors)
+	if len([]rune(trimmedName)) < 3 {
+		middleware.WriteValidationError(w, "Name must be at least 3 characters long.")
 		return
 	}
 
-	res, err := h.customerUC.Register(r.Context(), req.Name, req.Password)
+	trimmedPassword := strings.TrimSpace(req.Password)
+	if trimmedPassword == "" {
+		middleware.WriteValidationError(w, "Password is required.")
+		return
+	}
+	if len([]rune(trimmedPassword)) < 3 {
+		middleware.WriteValidationError(w, "Password must be at least 3 characters long.")
+		return
+	}
+
+	res, err := h.customerUC.Register(r.Context(), trimmedName, trimmedPassword)
 	if err != nil {
 		middleware.WriteError(w, err)
 		return
@@ -58,23 +66,23 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		middleware.WriteValidationError(w, map[string]string{"body": "invalid JSON payload"})
+		middleware.WriteValidationError(w, "Invalid JSON payload.")
 		return
 	}
 
-	errors := make(map[string]string)
-	if strings.TrimSpace(req.Name) == "" {
-		errors["name"] = "This value should not be blank."
-	}
-	if strings.TrimSpace(req.Password) == "" {
-		errors["password"] = "This value should not be blank."
-	}
-	if len(errors) > 0 {
-		middleware.WriteValidationError(w, errors)
+	trimmedName := strings.TrimSpace(req.Name)
+	if trimmedName == "" {
+		middleware.WriteValidationError(w, "Name is required.")
 		return
 	}
 
-	res, err := h.customerUC.Login(r.Context(), req.Name, req.Password)
+	trimmedPassword := strings.TrimSpace(req.Password)
+	if trimmedPassword == "" {
+		middleware.WriteValidationError(w, "Password is required.")
+		return
+	}
+
+	res, err := h.customerUC.Login(r.Context(), trimmedName, trimmedPassword)
 	if err != nil {
 		middleware.WriteError(w, err)
 		return

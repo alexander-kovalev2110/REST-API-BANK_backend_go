@@ -12,11 +12,6 @@ type ErrorResponse struct {
 	Error string `json:"error"`
 }
 
-type ValidationErrorResponse struct {
-	Message string            `json:"message"`
-	Errors  map[string]string `json:"errors"`
-}
-
 func WriteJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -40,9 +35,8 @@ func WriteError(w http.ResponseWriter, err error) {
 	}
 }
 
-func WriteValidationError(w http.ResponseWriter, fieldErrors map[string]string) {
-	WriteJSON(w, http.StatusBadRequest, ValidationErrorResponse{
-		Message: "Validation failed",
-		Errors:  fieldErrors,
+func WriteValidationError(w http.ResponseWriter, message string) {
+	WriteJSON(w, http.StatusBadRequest, ErrorResponse{
+		Error: message,
 	})
 }
