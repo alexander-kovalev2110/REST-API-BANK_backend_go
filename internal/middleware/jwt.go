@@ -17,13 +17,13 @@ func JWTMiddleware(secret string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				http.Error(w, `{"error":"Authorization header missing"}`, http.StatusUnauthorized)
+				WriteJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Authorization header missing"})
 				return
 			}
 
 			parts := strings.Split(authHeader, " ")
 			if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
-				http.Error(w, `{"error":"Invalid authorization header format"}`, http.StatusUnauthorized)
+				WriteJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Invalid authorization header format"})
 				return
 			}
 
@@ -36,19 +36,19 @@ func JWTMiddleware(secret string) func(http.Handler) http.Handler {
 			})
 
 			if err != nil || !token.Valid {
-				http.Error(w, `{"error":"Invalid token"}`, http.StatusUnauthorized)
+				WriteJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Invalid token"})
 				return
 			}
 
 			claims, ok := token.Claims.(jwt.MapClaims)
 			if !ok {
-				http.Error(w, `{"error":"Invalid token claims"}`, http.StatusUnauthorized)
+				WriteJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Invalid token claims"})
 				return
 			}
 
 			rawID, ok := claims["customer_id"]
 			if !ok {
-				http.Error(w, `{"error":"Customer ID not found in token"}`, http.StatusUnauthorized)
+				WriteJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Invalid token claims"})
 				return
 			}
 
@@ -59,7 +59,11 @@ func JWTMiddleware(secret string) func(http.Handler) http.Handler {
 			case int64:
 				customerID = v
 			default:
-				http.Error(w, `{"error":"Invalid customer_id format"}`, http.StatusUnauthorized)
+				WriteJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Invalid token claims"})
+				return
+			}
+			if customerID <= 0 {
+				WriteJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Invalid token claims"})
 				return
 			}
 

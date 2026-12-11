@@ -62,7 +62,7 @@ func (uc *CustomerUseCase) Login(ctx context.Context, name, password string) (*A
 		return nil, err
 	}
 	if customer == nil {
-		return nil, domain.ErrCustomerNotFound
+		return nil, domain.ErrInvalidCredentials
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(customer.Password), []byte(password)); err != nil {
@@ -81,7 +81,7 @@ func (uc *CustomerUseCase) generateJWT(customer *domain.Customer) (string, error
 	claims := jwt.MapClaims{
 		"customer_id": customer.ID,
 		"username":    customer.Name,
-		"exp":         time.Now().Add(24 * time.Hour).Unix(),
+		"exp":         time.Now().Add(time.Hour).Unix(),
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

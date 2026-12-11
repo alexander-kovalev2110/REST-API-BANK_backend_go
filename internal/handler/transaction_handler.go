@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -32,7 +32,7 @@ func (h *TransactionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req AmountTransactionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(w, r, &req); err != nil {
 		middleware.WriteValidationError(w, "Amount must be a numeric.")
 		return
 	}
@@ -44,6 +44,10 @@ func (h *TransactionHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	if *req.Amount <= 0 {
 		middleware.WriteValidationError(w, "Amount must be greater than zero.")
+		return
+	}
+	if *req.Amount > 999999999999.99 || math.Abs(*req.Amount-math.Round(*req.Amount*100)/100) > 0.00000001 {
+		middleware.WriteValidationError(w, "Amount must be at most 999999999999.99 with no more than two decimal places.")
 		return
 	}
 
@@ -71,27 +75,43 @@ func (h *TransactionHandler) GetList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if p := query.Get("page"); p != "" {
-		if page, err := strconv.Atoi(p); err == nil && page > 0 {
-			filter.Page = page
+		page, err := strconv.Atoi(p)
+		if err != nil || page < 1 || page > 100000 {
+			middleware.WriteValidationError(w, "Page must be a positive integer.")
+			return
 		}
+		filter.Page = page
 	}
 
 	if l := query.Get("limit"); l != "" {
-		if limit, err := strconv.Atoi(l); err == nil && limit > 0 {
-			filter.Limit = limit
+		limit, err := strconv.Atoi(l)
+		if err != nil || limit < 1 || limit > 100 {
+			middleware.WriteValidationError(w, "Limit must be between 1 and 100.")
+			return
 		}
+		filter.Limit = limit
 	}
 
 	if a := query.Get("amount"); a != "" {
-		if amount, err := strconv.ParseFloat(a, 64); err == nil {
-			filter.Amount = &amount
+		amount, err := strconv.ParseFloat(a, 64)
+		if err != nil || amount <= 0 {
+			middleware.WriteValidationError(w, "Amount must be a positive number.")
+			return
 		}
+		if amount > 999999999999.99 || math.Abs(amount-math.Round(amount*100)/100) > 0.00000001 {
+			middleware.WriteValidationError(w, "Amount must be at most 999999999999.99 with no more than two decimal places.")
+			return
+		}
+		filter.Amount = &amount
 	}
 
 	if d := query.Get("date"); d != "" {
-		if parsedDate, err := time.Parse("2006-01-02", d); err == nil {
-			filter.Date = &parsedDate
+		parsedDate, err := time.Parse("2006-01-02", d)
+		if err != nil {
+			middleware.WriteValidationError(w, "Date must use YYYY-MM-DD format.")
+			return
 		}
+		filter.Date = &parsedDate
 	}
 
 	res, err := h.transactionUC.GetList(r.Context(), filter)
@@ -141,7 +161,7 @@ func (h *TransactionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req AmountTransactionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(w, r, &req); err != nil {
 		middleware.WriteValidationError(w, "Amount must be a numeric.")
 		return
 	}
@@ -153,6 +173,10 @@ func (h *TransactionHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	if *req.Amount <= 0 {
 		middleware.WriteValidationError(w, "Amount must be greater than zero.")
+		return
+	}
+	if *req.Amount > 999999999999.99 || math.Abs(*req.Amount-math.Round(*req.Amount*100)/100) > 0.00000001 {
+		middleware.WriteValidationError(w, "Amount must be at most 999999999999.99 with no more than two decimal places.")
 		return
 	}
 
@@ -184,5 +208,8 @@ func (h *TransactionHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	middleware.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	middleware.WriteJSON(w, http.StatusOK, &domain.TransactionListView{
+		Transactions: []domain.TransactionView{},
+		Total:        0,
+	})
 }

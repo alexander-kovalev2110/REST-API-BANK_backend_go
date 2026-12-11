@@ -7,7 +7,7 @@ import (
 )
 
 var (
-	ErrTransactionNotFound = errors.New("transaction not found")
+	ErrTransactionNotFound  = errors.New("transaction not found")
 	ErrForbiddenTransaction = errors.New("access denied to transaction")
 )
 
@@ -42,6 +42,6 @@ type TransactionRepository interface {
 	Create(ctx context.Context, transaction *Transaction) error
 	GetByID(ctx context.Context, id int64) (*Transaction, error)
 	GetList(ctx context.Context, filter TransactionFilter) ([]Transaction, int, error)
-	Update(ctx context.Context, transaction *Transaction) error
-	Delete(ctx context.Context, id int64) error
+	Update(ctx context.Context, customerID int64, transaction *Transaction) error
+	Delete(ctx context.Context, customerID int64, id int64) error
 }

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 
@@ -29,7 +30,7 @@ type LoginRequest struct {
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req RegisterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(w, r, &req); err != nil {
 		middleware.WriteValidationError(w, "Invalid JSON payload.")
 		return
 	}
@@ -43,18 +44,25 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		middleware.WriteValidationError(w, "Name must be at least 3 characters long.")
 		return
 	}
+	if len([]rune(trimmedName)) > 255 {
+		middleware.WriteValidationError(w, "Name must not exceed 255 characters.")
+		return
+	}
 
-	trimmedPassword := strings.TrimSpace(req.Password)
-	if trimmedPassword == "" {
+	if strings.TrimSpace(req.Password) == "" {
 		middleware.WriteValidationError(w, "Password is required.")
 		return
 	}
-	if len([]rune(trimmedPassword)) < 3 {
-		middleware.WriteValidationError(w, "Password must be at least 3 characters long.")
+	if len([]rune(req.Password)) < 12 {
+		middleware.WriteValidationError(w, "Password must be at least 12 characters long.")
+		return
+	}
+	if len([]byte(req.Password)) > 72 {
+		middleware.WriteValidationError(w, "Password must not exceed 72 bytes with bcrypt.")
 		return
 	}
 
-	res, err := h.customerUC.Register(r.Context(), trimmedName, trimmedPassword)
+	res, err := h.customerUC.Register(r.Context(), trimmedName, req.Password)
 	if err != nil {
 		middleware.WriteError(w, err)
 		return
@@ -65,7 +73,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(w, r, &req); err != nil {
 		middleware.WriteValidationError(w, "Invalid JSON payload.")
 		return
 	}
@@ -76,17 +84,29 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	trimmedPassword := strings.TrimSpace(req.Password)
-	if trimmedPassword == "" {
+	if strings.TrimSpace(req.Password) == "" {
 		middleware.WriteValidationError(w, "Password is required.")
 		return
 	}
 
-	res, err := h.customerUC.Login(r.Context(), trimmedName, trimmedPassword)
+	res, err := h.customerUC.Login(r.Context(), trimmedName, req.Password)
 	if err != nil {
 		middleware.WriteError(w, err)
 		return
 	}
 
 	middleware.WriteJSON(w, http.StatusOK, res)
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(destination); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return err
+	}
+	return nil
 }

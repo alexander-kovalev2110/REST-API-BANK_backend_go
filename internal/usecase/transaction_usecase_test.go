@@ -43,12 +43,18 @@ func (m *MockTransactionRepo) GetList(ctx context.Context, filter domain.Transac
 	return res, len(res), nil
 }
 
-func (m *MockTransactionRepo) Update(ctx context.Context, t *domain.Transaction) error {
+func (m *MockTransactionRepo) Update(ctx context.Context, customerID int64, t *domain.Transaction) error {
+	if t.CustomerID != customerID {
+		return domain.ErrTransactionNotFound
+	}
 	m.transactions[t.ID] = t
 	return nil
 }
 
-func (m *MockTransactionRepo) Delete(ctx context.Context, id int64) error {
+func (m *MockTransactionRepo) Delete(ctx context.Context, customerID int64, id int64) error {
+	if t, ok := m.transactions[id]; !ok || t.CustomerID != customerID {
+		return domain.ErrTransactionNotFound
+	}
 	delete(m.transactions, id)
 	return nil
 }

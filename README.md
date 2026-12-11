@@ -95,7 +95,7 @@ FE → Router (Chi) → JWTMiddleware → Handler → UseCase → Repository Por
 ## Exception Handling & Validation
 
 1. **Request Payload Validation:**
-   Input fields are checked in handlers against validation rules identical to the PHP Symfony backend (e.g., `Name is required.`, `Name must be at least 3 characters long.`, `Amount must be greater than zero.`). Any violations trigger `middleware.WriteValidationError()` returning a flat `{"error": "<message>"}` JSON response with status `400 Bad Request`.
+   Input fields are checked in handlers against validation rules aligned with the other backends (e.g., `Name is required.`, `Password must be at least 12 characters long.`, `Amount must be greater than zero.`). Any violations trigger `middleware.WriteValidationError()` returning a flat `{"error": "<message>"}` JSON response with status `400 Bad Request`.
 2. **Domain Error Mapping:**
    Domain errors returned by UseCases are intercepted by [`middleware.WriteError()`](file:///d:/KA/tests/github/REST-API-BANK_backend_go/internal/middleware/error_handler.go#L26-L41) and mapped to standard HTTP statuses (`401 Unauthorized`, `404 Not Found`, `409 Conflict`, `500 Internal Server Error`).
 
@@ -162,3 +162,9 @@ Backend is responsible for:
 * Validating all input parameter structures.
 * Providing clean port-adapter boundaries for ease of testing.
 * Returning structured contracts (`TransactionListView`) instead of raw database entities.
+
+## Configuration and data compatibility
+
+Copy .env.example to .env; configure a database URL and generate a JWT_SECRET (for example, openssl rand -base64 48). CORS_ALLOWED_ORIGINS is a comma-separated allowlist. The server fails at startup if database configuration or a sufficiently strong JWT secret is missing.
+
+The shared schema migration is owned by the PHP backend repository. Apply it there exactly once to the shared database before deploying this server; this Go project does not run schema migrations. Transaction amounts use DECIMAL(14, 2), with up to two decimal places and a maximum of 999999999999.99. API dates use UTC ISO-8601 timestamps. Registration requires 12–72 characters (maximum 72 UTF-8 bytes); login errors do not reveal whether a username exists.

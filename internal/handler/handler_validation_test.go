@@ -38,10 +38,10 @@ func (m *mockTxRepo) GetByID(ctx context.Context, id int64) (*domain.Transaction
 func (m *mockTxRepo) GetList(ctx context.Context, filter domain.TransactionFilter) ([]domain.Transaction, int, error) {
 	return nil, 0, nil
 }
-func (m *mockTxRepo) Update(ctx context.Context, transaction *domain.Transaction) error {
+func (m *mockTxRepo) Update(ctx context.Context, customerID int64, transaction *domain.Transaction) error {
 	return nil
 }
-func (m *mockTxRepo) Delete(ctx context.Context, id int64) error {
+func (m *mockTxRepo) Delete(ctx context.Context, customerID int64, id int64) error {
 	return nil
 }
 
@@ -88,7 +88,7 @@ func TestAuthValidation_Register(t *testing.T) {
 		{
 			name:          "short password",
 			payload:       `{"name":"john_doe","password":"12"}`,
-			expectedError: "Password must be at least 3 characters long.",
+			expectedError: "Password must be at least 12 characters long.",
 		},
 		{
 			name:          "invalid json",

@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/alexander-kovalev2110/REST-API-BANK_backend_go/internal/handler"
 	"github.com/alexander-kovalev2110/REST-API-BANK_backend_go/internal/middleware"
@@ -30,12 +32,12 @@ func main() {
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "root:@tcp(127.0.0.1:3306)/bank_db?parseTime=true"
+		log.Fatal("DATABASE_URL must be configured")
 	}
 
 	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = "super-secret-jwt-key"
+	if len(jwtSecret) < 32 {
+		log.Fatal("JWT_SECRET must be configured and contain at least 32 characters")
 	}
 
 	// ==========================================
@@ -48,8 +50,11 @@ func main() {
 	defer db.Close() // Close database connection when the application exits
 
 	if err := db.Ping(); err != nil {
-		log.Printf("Warning: Database ping failed (%v). Server will start, but database requests may fail until MySQL is up.", err)
+		log.Fatalf("Database connection failed: %v", err)
 	}
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(10)
+	db.SetConnMaxLifetime(5 * time.Minute)
 
 	// ==========================================
 	// 3. Dependency Injection (Clean Architecture)
@@ -72,12 +77,21 @@ func main() {
 	r := chi.NewRouter()
 
 	// CORS Middleware: configure headers for cross-origin requests
+	allowedOrigins := parseAllowedOrigins(os.Getenv("CORS_ALLOWED_ORIGINS"))
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
+			origin := r.Header.Get("Origin")
+			if _, ok := allowedOrigins[origin]; ok {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Add("Vary", "Origin")
+			}
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, X-CSRF-Token")
 			if r.Method == "OPTIONS" {
+				if _, ok := allowedOrigins[origin]; !ok {
+					http.Error(w, "origin not allowed", http.StatusForbidden)
+					return
+				}
 				w.WriteHeader(http.StatusOK)
 				return
 			}
@@ -117,7 +131,29 @@ func main() {
 	// ==========================================
 	addr := fmt.Sprintf(":%s", port)
 	log.Printf("Server starting on http://localhost%s", addr)
-	if err := http.ListenAndServe(addr, r); err != nil {
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           r,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+func parseAllowedOrigins(value string) map[string]struct{} {
+	if value == "" {
+		value = "http://localhost:3000"
+	}
+	origins := make(map[string]struct{})
+	for _, origin := range strings.Split(value, ",") {
+		origin = strings.TrimSpace(origin)
+		if origin != "" {
+			origins[origin] = struct{}{}
+		}
+	}
+	return origins
 }

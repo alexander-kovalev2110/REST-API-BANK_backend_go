@@ -108,14 +108,34 @@ func (r *TransactionRepository) GetList(ctx context.Context, filter domain.Trans
 	return transactions, total, nil
 }
 
-func (r *TransactionRepository) Update(ctx context.Context, t *domain.Transaction) error {
-	query := `UPDATE transactions SET amount = ? WHERE id = ?`
-	_, err := r.db.ExecContext(ctx, query, t.Amount, t.ID)
-	return err
+func (r *TransactionRepository) Update(ctx context.Context, customerID int64, t *domain.Transaction) error {
+	query := `UPDATE transactions SET amount = ? WHERE id = ? AND customer_id = ?`
+	result, err := r.db.ExecContext(ctx, query, t.Amount, t.ID, customerID)
+	if err != nil {
+		return err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return domain.ErrTransactionNotFound
+	}
+	return nil
 }
 
-func (r *TransactionRepository) Delete(ctx context.Context, id int64) error {
-	query := `DELETE FROM transactions WHERE id = ?`
-	_, err := r.db.ExecContext(ctx, query, id)
-	return err
+func (r *TransactionRepository) Delete(ctx context.Context, customerID int64, id int64) error {
+	query := `DELETE FROM transactions WHERE id = ? AND customer_id = ?`
+	result, err := r.db.ExecContext(ctx, query, id, customerID)
+	if err != nil {
+		return err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return domain.ErrTransactionNotFound
+	}
+	return nil
 }

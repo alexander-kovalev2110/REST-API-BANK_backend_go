@@ -29,7 +29,7 @@ func (uc *TransactionUseCase) Create(ctx context.Context, customerID int64, amou
 	view := domain.TransactionView{
 		ID:         t.ID,
 		Amount:     t.Amount,
-		Date:       t.Date.Format("2006-01-02T15:04:05-07:00"),
+		Date:       t.Date.UTC().Format(time.RFC3339Nano),
 		CustomerID: t.CustomerID,
 	}
 
@@ -50,7 +50,7 @@ func (uc *TransactionUseCase) GetList(ctx context.Context, filter domain.Transac
 		views = append(views, domain.TransactionView{
 			ID:         item.ID,
 			Amount:     item.Amount,
-			Date:       item.Date.Format("2006-01-02T15:04:05-07:00"),
+			Date:       item.Date.UTC().Format(time.RFC3339Nano),
 			CustomerID: item.CustomerID,
 		})
 	}
@@ -76,7 +76,7 @@ func (uc *TransactionUseCase) GetByID(ctx context.Context, customerID int64, tra
 	view := domain.TransactionView{
 		ID:         t.ID,
 		Amount:     t.Amount,
-		Date:       t.Date.Format("2006-01-02T15:04:05-07:00"),
+		Date:       t.Date.UTC().Format(time.RFC3339Nano),
 		CustomerID: t.CustomerID,
 	}
 
@@ -99,14 +99,14 @@ func (uc *TransactionUseCase) Update(ctx context.Context, customerID int64, tran
 	}
 
 	t.Amount = amount
-	if err := uc.repo.Update(ctx, t); err != nil {
+	if err := uc.repo.Update(ctx, customerID, t); err != nil {
 		return nil, err
 	}
 
 	view := domain.TransactionView{
 		ID:         t.ID,
 		Amount:     t.Amount,
-		Date:       t.Date.Format("2006-01-02T15:04:05-07:00"),
+		Date:       t.Date.UTC().Format(time.RFC3339Nano),
 		CustomerID: t.CustomerID,
 	}
 
@@ -128,5 +128,5 @@ func (uc *TransactionUseCase) Delete(ctx context.Context, customerID int64, tran
 		return domain.ErrTransactionNotFound
 	}
 
-	return uc.repo.Delete(ctx, transactionID)
+	return uc.repo.Delete(ctx, customerID, transactionID)
 }
